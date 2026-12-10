@@ -1,0 +1,33 @@
+# Python / environment
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime and personal data: NEVER commit. All of it lives in %LOCALAPPDATA%\PersonalPCMCP,
+# these lines are a second guard in case a folder of that kind is ever created here.
+logs/
+recordings/
+state/
+approvals/
+backups/
+secrets/
+*.jsonl
+*.log
+READONLY
+# Reports (PPMS statistics contain user names)
+output/
+
+# More guards: settings, keys and local caches that must never be published
+site.yaml
+.env
+*.env
+*.key
+*.pem
+*.pfx
+*.db
+*.sqlite
+.claude/settings.local.json
+
+# The person's research skills (unpublished work notes): kept locally, not published
+skills/mep/
+skills/ptyrad-gpu-worker/

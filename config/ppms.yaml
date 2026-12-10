@@ -1,0 +1,60 @@
+# PPMS (Stratocore) read-only access for statistics. See personal_mcp/ppms.py.
+# Site values (base_url, core_id, core_label, other cores, staff groups) are NOT here: they are in the person's own
+# %LOCALAPPDATA%\PersonalPCMCP\secrets\site.yaml under ppms: (template: config/site.example.yaml), merged over this
+# file. The API key is not here either: it is the line PPMS_API_KEY=<key> in
+# %LOCALAPPDATA%\PersonalPCMCP\secrets\personal_mcp_key.txt (owner-only folder, outside git).
+base_url: ""           # site.yaml: e.g. "https://ppms.us/<your site>/API2/"
+core_id: 0             # site.yaml: your core id (GetCoresList)
+core_label: "PPMS core"
+# Other cores (tools take core="<name>"; empty = the default above), each with its own key line (key_name=...) in the
+# key file; a core's key is only ever sent with that core's core_id. Defined in site.yaml, e.g.
+#   cores: {second: {core_label: "Second core", core_id: 123, key_name: PPMS_API_KEY_SECOND}}
+cores: {}
+timeout_s: 30
+max_calls_per_tool: 3000   # one statistics request may need many GetSessionDetails calls; past ones are cached
+pause_s: 0.05              # pause between calls, to stay gentle on the PPMS server
+# Only these actions can ever be called. All are reads ("Get..."); every "Set..." action (booking, cancelling,
+# changing time used, rights, orders) is impossible through the MCP.
+allowed_actions:
+  - GetCoresList
+  - GetSystemsList
+  - GetSessionsList          # per instrument per day (used by the website; not in the public API2 document)
+  - GetSessionDetails        # booked/used time, cancelled + cancelledDate, bookedDate, RTStart/RTStop, group
+  - GetPendingSessionsList
+  - GetUnauthorizedAccessList
+  - GetUntrackedSessionsList
+  - GetUnreportedSessions
+  - GetIncidentsList
+  - GetUsersList
+  - GetGroupsList
+  - GetPriceRulesList        # read-only price list (hourly prices)
+  - GetInvoicesList          # read-only finalized invoice IDs (added 2026-10-17 at the person's request)
+  - GetPPMSInvoiceDetails    # read-only invoice amount/dates/PDF; account, PO and payment refs dropped below
+  - GetTrainingRequestsList  # read-only open training requests (added 2026-11-02 at the person's request: training-slot demo)
+  - GetPPMSTrackedInvoices   # read-only invoice list with amounts, dates, paid/sent, groups (added 2026-11-09 at the
+                             # person's request: monthly billing review); PO and payment refs dropped below
+  - GetOrdersList            # read-only service orders by state (fees, consumables, services; added 2026-11-09 at
+  - GetOrderDetails          # the person's request: check fees charged as a routine). bcode is dropped below.
+  - GetPPMScoreservices      # read-only list of the core's services (names of fee items)
+# Monthly billing review (ppms_billing_review).
+billing:
+  # Service orders whose service name contains one of these words are treated as fees.
+  fee_keywords: [fee, charge, surcharge, penalty, "no-show", "no show", cancel, late]
+  # At most this many order details are read per review (completed orders accumulate over the years; invoiced and
+  # cancelled ones are cached after the first read).
+  max_order_details: 1500
+  # Groups whose bookings are core staff / maintenance time: flagged STAFF_GROUP so their no-shows and unbilled time
+  # are read as internal, not as lost revenue. Exact PPMS group names; the person fills this in.
+  staff_groups: []
+  # Users whose sessions are internal staff time (flag STAFF_USER); names match in any order ("First Last" or
+  # "Last, First"). The person fills this in, in site.yaml.
+  staff_users: []
+  # Search text for GetPPMSTrackedInvoices if the plain list is refused (e.g. your core's name); site.yaml.
+  invoice_search: ""
+# Personal contact and financial fields are dropped from every reply before the agent sees it.
+drop_fields: [userEmail, userPhone, email, phone, Email, Phone, mobile, fax, admEmail,
+              accountNumber, accountNumberSplitLabel, prepaidAccount, bcode, subbcode, bcodeDescr, PO, paidref, manualBcode]
+# invoiceId is shown (2026-10-17, person's OK) so invoices can be matched to sessions; accounts/PO/payment refs stay hidden.
+# Statistics tables (CSV, they contain user names) are written here. A relative path is taken from the repo root;
+# the output/ folder is in .gitignore so reports are never committed.
+report_dir: "output"

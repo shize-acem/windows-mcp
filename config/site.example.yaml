@@ -1,0 +1,45 @@
+# Your site settings: a TEMPLATE. Copy it to
+#     %LOCALAPPDATA%\PersonalPCMCP\secrets\site.yaml
+# and fill in what you use. That copy stays on your PC, next to your keys, never in git; the MCP reads it on every
+# call (no restart needed). Each section is merged over the repo file of the same name (config/ppms.yaml,
+# cluster.yaml, zotero.yaml): mappings merge key by key, other values replace, and `name+: [...]` appends to a list.
+# Leave out any section you don't use. Keys and passwords never go here: API keys are lines in
+# secrets\personal_mcp_key.txt (PPMS_API_KEY=..., ZOTERO_API_KEY=...).
+# Safety settings (registry.yaml, safety_rules.yaml, tool_safety.yaml) can't be changed from this file.
+
+ppms:
+  base_url: ""               # e.g. "https://ppms.us/<your site>/API2/"
+  core_id: 0                 # your core id (GetCoresList)
+  core_label: ""             # e.g. "Microscopy Core"
+  cores: {}                  # more cores, e.g.
+  #   second:
+  #     core_label: ""
+  #     core_id: 0
+  #     key_name: PPMS_API_KEY_SECOND   # its own line in personal_mcp_key.txt
+  billing:
+    staff_groups: []         # exact PPMS group names of core staff / maintenance time
+    staff_users: []          # staff people, e.g. ["First Last"] (any name order matches)
+    invoice_search: ""       # only if GetPPMSTrackedInvoices needs a search text (e.g. your core's name)
+
+cluster:
+  clusters: {}               # one entry per cluster; the tools use the first unless told otherwise, e.g.
+  #   hpc:
+  #     name: ""                                     # shown in the Tester and approvals
+  #     profile: 'C:\path\to\your\Bitvise_profile.tlp'
+  #     remote_roots:                                # the agent may only touch paths under these
+  #       - /path/to/your/project/folder             # first root = the folder commands run in
+  #     local_roots:                                 # uploads from / downloads to (never overwritten)
+  #       - 'C:\path\to\local\data'
+  #     idle_minutes: 360
+  #     command_timeout_s: 120
+  #     relay:                                       # optional: run commands on a small CPU job
+  #       partition: ""
+  #       cpus: 1
+  #       mem: 4G
+  #       time: '24:00:00'
+  # reports:                                         # your partition / GPU defaults for the saved reports
+  #   gpu_status: {params: {partitions: {default: 'gpu'}}}
+
+zotero:
+  data_dir: "~/Zotero"       # Zotero's data folder
+  # attach_roots+: ['D:\Papers']                     # more folders files may be attached from

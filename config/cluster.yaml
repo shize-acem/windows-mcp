@@ -1,0 +1,104 @@
+# Cluster access (Bitvise sexec over one SSH session you unlock yourself). Edited by a PERSON only.
+#
+# How it works: the agent asks to connect (L3: you approve in the Tester). A "cluster session" window opens and
+# shows Bitvise's own prompts (key passphrase, two-factor); you type the answers there. They go straight to Bitvise
+# and are never stored, logged or shown to the agent. The session is reused by every command until it is idle for
+# idle_minutes or you press Disconnect.
+#
+# Your clusters (Bitvise profile, remote and local folders, relay job) are NOT here: they are in your own
+# %LOCALAPPDATA%\PersonalPCMCP\secrets\site.yaml under cluster: clusters: (template: config/site.example.yaml).
+# The cluster tools use the first one unless the agent names another.
+clusters: {}
+
+# Read-only commands the agent may run freely (L0). Only these program names, with arguments, optionally piped
+# into each other; no ; && || ` $( ) > < or other shell features. Path arguments must stay inside remote_roots.
+read_only_commands: [ls, cat, head, tail, wc, du, df, stat, file, grep, find, sort, uniq, pwd, realpath, basename,
+                     dirname, squeue, sacct, sinfo, seff, scontrol, nvidia-smi, date, hostname, whoami, quota, md5sum,
+                     sha256sum, tree, diff]
+# Options refused even on read-only commands (they can run or change things).
+refused_options: ['-delete', '-exec', '-execdir', '-ok', '-okdir', '-fprint', '-fprintf', '-fls']
+# scontrol: only 'scontrol show ...' is read-only.
+scontrol_allowed: ['show']
+
+limits:
+  upload_max_mb: 5000          # uploads go through the session as base64: meant for scripts, YAML, small files
+  download_max_mb: 8192
+  output_max_chars: 200000   # command output returned to the agent
+
+# Saved reports (cluster_report): read-only snippets checked by a PERSON; the agent runs them by name. Parameters
+# reach the snippet as quoted shell variables and must fully match their pattern ('path' ones: inside remote_roots).
+# Snippets run in the first remote root. Partition and GPU defaults are examples: set your own in site.yaml
+# (cluster: reports: <name>: params: ...) or pass them as parameters.
+reports:
+  gpu_status:
+    about: "GPUs per partition and type: total, in use, free (on nodes that also have idle CPUs), most free on one node; pending/running jobs per partition"
+    params:
+      partitions: {pattern: '[a-z0-9_]+(,[a-z0-9_]+)*', default: 'gpu'}
+    script: |
+      date '+%Y-%m-%d %H:%M:%S'
+      sinfo -h -N -p "$partitions" -O 'Partition:20,NodeHost:20,StateCompact:14,Gres:80,GresUsed:100,CPUsState:24' | awk '
+      { t = ""; n = 0; u = 0
+        m = split($4, g, ","); for (i = 1; i <= m; i++) if (g[i] ~ /^gpu:/) { split(g[i], a, ":"); t = a[2]; n = a[3] + 0 }
+        m = split($5, g, ","); for (i = 1; i <= m; i++) if (g[i] ~ /^gpu:/) { split(g[i], a, ":"); u = a[3] + 0 }
+        split($6, c, "/"); k = $1 " " t
+        nodes[k]++; tot[k] += n; used[k] += u; idle[k] += c[2]
+        if ($3 ~ /drain|drng|down|fail|maint|inval|boot|resv|unk/) unav[k] += n - u
+        else if (n - u > 0 && c[2] > 0) { free[k] += n - u; if (n - u > best[k]) best[k] = n - u } }
+      END { for (k in nodes) { split(k, p, " ")
+              printf "%-14s %-26s %5d %5d %5d %5d %9d %7d %9d\n", p[1], p[2], nodes[k], tot[k], used[k], free[k], best[k], unav[k], idle[k] } }' \
+        | sort -k1,1 -k6,6nr | awk 'BEGIN { printf "%-14s %-26s %5s %5s %5s %5s %9s %7s %9s\n", "PARTITION", "GPU", "NODES", "GPUS", "USED", "FREE", "MAX/NODE", "UNAVAIL", "IDLE_CPU" } { print }'
+      echo
+      echo "jobs per partition (PD = pending, R = running):"
+      squeue -h -p "$partitions" -t PD,R -o '%P %t' | sort | uniq -c
+  start_estimate:
+    about: "When a job WOULD start if submitted now, per partition and GPU type (sbatch --test-only: nothing is submitted). gpus: comma list of types or 'any'"
+    params:
+      partitions: {pattern: '[a-z0-9_]+(,[a-z0-9_]+)*', default: 'gpu'}
+      gpus: {pattern: '[a-z0-9_]+(,[a-z0-9_]+)*', default: 'any'}
+      count: {pattern: '[1-8]', default: '1'}
+      time: {pattern: '([0-9]+-)?[0-9]{1,2}:[0-9]{2}:[0-9]{2}', default: '6:00:00'}
+      cpus: {pattern: '[0-9]{1,3}', default: '4'}
+      mem_per_cpu: {pattern: '[0-9]{1,4}[MG]', default: '32G'}
+    script: |
+      echo "now $(date '+%Y-%m-%dT%H:%M:%S'); test only, nothing is submitted ($count GPU, $cpus CPU x $mem_per_cpu, $time)"
+      for p in $(echo "$partitions" | tr , ' '); do
+        for g in $(echo "$gpus" | tr , ' '); do
+          if [ "$g" = any ]; then G="--gpus=$count"
+          elif sinfo -h -p "$p" -o %G | grep -q "gpu:$g:"; then G="--gpus=$g:$count"
+          else continue; fi
+          r=$(sbatch --test-only -p "$p" $G -c "$cpus" --mem-per-cpu="$mem_per_cpu" -t "$time" --wrap=true 2>&1 | tail -n 1)
+          printf '%-14s %-26s %s\n' "$p" "$g" "$r"
+        done
+      done
+  start_estimate_script:
+    about: "When an existing job script WOULD start if submitted now (sbatch --test-only on the script: nothing is submitted)"
+    params:
+      script: {type: path, pattern: '[A-Za-z0-9_./+ -]+'}
+    script: |
+      echo "now $(date '+%Y-%m-%dT%H:%M:%S'); test only, nothing is submitted"
+      cd "$(dirname "$script")" && sbatch --test-only "$(basename "$script")" 2>&1
+  my_jobs:
+    about: "My pending jobs with Slurm's expected start time, and my running jobs with time used and time left"
+    params: {}
+    script: |
+      date '+%Y-%m-%d %H:%M:%S'
+      echo "pending:"
+      squeue --me --start -t PD -o '%.10i %.12P %.28j %.20S %.10l %R'
+      echo "running:"
+      squeue --me -t R -o '%.10i %.12P %.28j %.12N %.10M %.10l %.10L'
+  job_history:
+    about: "Run times of my finished jobs in the last N days, per job name (count, mean, longest), then the list; name: optional text filter"
+    params:
+      days: {pattern: '[0-9]{1,2}', default: '7'}
+      name: {pattern: '[A-Za-z0-9_.+-]*', default: ''}
+    script: |
+      sacct -X -n -P -S "now-${days}days" -o JobID,JobName,Partition,State,Elapsed,Timelimit,AllocTRES | awk -F'|' -v f="$name" '
+      function sec(e,   d, a, n) { d = 0; if (e ~ /-/) { split(e, a, "-"); d = a[1]; e = a[2] }
+        n = split(e, a, ":"); return d * 86400 + (n == 3 ? a[1] * 3600 + a[2] * 60 + a[3] : a[1] * 60 + a[2]) }
+      function hms(s) { return sprintf("%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) }
+      (f == "" || index($2, f)) && $4 !~ /PENDING|RUNNING|REQUEUED/ { s = sec($5); if (s == 0) next
+        k = $2 " (" $3 ")"; n[k]++; sum[k] += s; if (s > mx[k]) mx[k] = s
+        rows = rows sprintf("%-14s %-30s %-12s %-12s %10s %11s  %s\n", $1, $2, $3, $4, $5, $6, $7) }
+      END { printf "%-44s %5s %10s %10s\n", "JOB NAME (PARTITION)", "N", "MEAN", "LONGEST"
+            for (k in n) printf "%-44s %5d %10s %10s\n", k, n[k], hms(sum[k] / n[k]), hms(mx[k])
+            printf "\n%-14s %-30s %-12s %-12s %10s %11s  %s\n%s", "JOBID", "NAME", "PARTITION", "STATE", "ELAPSED", "LIMIT", "TRES", rows }'

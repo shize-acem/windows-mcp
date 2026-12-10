@@ -1,0 +1,11 @@
+# Levels a PERSON set for specific controls (from the Tester: Approvals or Controls tab).
+# They override the `supervisor` and `by_type` rules and the unrated default, but never the `never` rules.
+#   app: registry id    type: UIA control type ('*' = any)    name: exact name, or 're:<regex>'
+#   level: L0..L3       set_by / set_at: who and when
+controls:
+- app: chrome
+  type: MenuItem
+  name: Download
+  level: L3
+  set_by: owner
+  set_at: '2026-10-11T19:59:20'

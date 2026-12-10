@@ -1,0 +1,327 @@
+# Which programs the MCP may see or operate. Edited by a PERSON only (never by the agent).
+# Any program not listed here is BLOCKED: no screenshots, no reading, no input.
+#
+#   tier: observe   -> read and screenshot only (L0-L1)
+#   tier: interact  -> may also act (L2-L3), within the operating mode and safety_rules.yaml
+#   window_classes  -> only these window classes of the program count (others stay blocked)
+#   supervisor_names / never_names -> extra per-app rules on top of the global ones in safety_rules.yaml
+#
+# Process names: check with the list_windows tool or Task Manager > Details.
+
+settings:
+  # Windows whose TITLE matches any of these are blocked in every app, whatever the tier
+  # (privacy: banking, password managers, private browsing, health). Case-insensitive regexes.
+  block_titles:
+    - '\b(bank|banking|paypal|venmo|zelle|brokerage|fidelity|vanguard|schwab)\b'
+    - '\b(password|passwords|1password|bitwarden|lastpass|keepass|dashlane|credential)'
+    - '\binprivate\b|\bincognito\b'
+    - '\b(mychart|patient portal|health record)\b'
+
+apps:
+  - id: word
+    name: Microsoft Word
+    process: WINWORD.EXE
+    tier: interact
+
+  - id: excel
+    name: Microsoft Excel
+    process: EXCEL.EXE
+    tier: interact
+
+  - id: powerpoint
+    name: Microsoft PowerPoint
+    process: POWERPNT.EXE
+    tier: interact
+
+  - id: outlook
+    name: Outlook (classic)
+    process: OUTLOOK.EXE
+    exe: C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE
+    open_app: true   # open_app may start it or show its Inbox (person's request 2026-11-20)
+    tier: interact
+    supervisor_names:
+      - '^(move|copy) to\b|^move$|^archive$|^junk\b|^block\b|^report\b|^recall\b|^resend\b'
+      - '^(accept|decline|tentative)\b'          # meeting replies go to other people
+
+  - id: outlook_new
+    name: Outlook (new)
+    process: olk.exe
+    tier: interact
+    supervisor_names:
+      - '^(move|copy) to\b|^move$|^archive$|^junk\b|^block\b|^report\b|^recall\b|^resend\b'
+      - '^(accept|decline|tentative)\b'
+
+  - id: edge
+    name: Microsoft Edge
+    process: msedge.exe
+    tier: interact
+
+  - id: chrome
+    name: Google Chrome
+    process: chrome.exe
+    tier: interact
+
+  - id: vesta
+    name: VESTA (crystal structure viewer)
+    process: VESTA.exe
+    exe: C:\Program Files\VESTA-win64\VESTA.exe
+    tier: interact
+    # Saving/exporting files is L3 (global rules); deleting atoms or bonds is L4 (global Delete/Remove rules).
+    name_levels:
+      L1:                                     # only change how the structure is viewed
+        - '^View along the [abc]\*? axis$'
+        - '^Standard orientation of crystal shape$'
+        - '^Rotate around the [xyz] axis$'
+        - '^Translate (upward|downward|leftward|rightward)$'
+        - '^(Zoom in|Zoom out|Fit to the screen)$'
+      L2:                                     # open display dialogs (changes in them still need OK/Apply = L3)
+        - '^(Properties|Boundary|Orientation)\.\.\.$'
+
+  - id: github_desktop
+    name: GitHub Desktop
+    process: GitHubDesktop.exe
+    exe: C:\Users\YOUR_USER\AppData\Local\GitHubDesktop\GitHubDesktop.exe
+    tier: interact
+    # Global rules already make Discard, Delete (branch), Remove (repository), Overwrite L4 and Push/Publish
+    # (send/publish), Sign in, Settings and dialog OK L3. These add the Git operations that lose or rewrite work.
+    never_names:
+      - '\bforce.?push\b|\bforce with lease\b'
+      - '\breset to (this )?commit\b|\bhard reset\b'
+      - '\bdiscard\b|\bdrop stash\b|\bclear stash\b'
+    supervisor_names:
+      - '^commit\b|\bcommit to \S+|^amend\b|^undo\b|^revert\b|^squash\b|^rebase\b|^merge\b|^cherry.?pick\b'
+      - '^push\b(?!, pull, fetch options)|^pull\b|^publish\b|^create pull request\b|^preview pull request\b|^sync\b'
+      - '^stash\b|^restore\b|^switch\b|^checkout\b|^clone\b|^add (an )?existing\b|^create (a )?new repository\b'
+      - '^(new|create) (branch|tag)\b|^rename\b|^tag\b'
+    name_levels:
+      L1:                                     # only open a picker, list or tab
+        - '^Current (branch|repository)\b'
+        - '^(Changes|History)$'
+        # ('Push, pull, fetch options' stays L3 for click_element through the global 'options' rule; the reveal
+        #  tool can still open that drop-down as a view-only action)
+      L2:                                     # harmless: refreshes or opens things for viewing
+        - '^Fetch origin\b'
+        - '^(Open in|Show in Explorer|View on GitHub|Open the repository page)\b'
+        - '^Generate commit message\b'
+        - '^Dismiss this message$|^Add co-authors$'
+
+  - id: vscode
+    name: Visual Studio Code (editor)
+    process: Code.exe
+    exe: C:\Users\YOUR_USER\AppData\Local\Programs\Microsoft VS Code\Code.exe
+    tier: interact
+    # Added 2026-10-18 at the person's request (view/edit text files such as RESULTS.md). VS Code can run arbitrary
+    # code through its terminal, tasks, debugger, notebooks and extensions: those are never done by the MCP.
+    # Saving is L3 (global rules); deleting files is L4 (global Delete rules).
+    never_names:
+      - '\bterminal\b|\bnew terminal\b|\bsplit terminal\b|\brun (task|build task|active file|selected text|python file|without debugging)\b'
+      - '\bstart debugging\b|^debug\b|\brun and debug\b|^run$|\brun all\b|\bexecute cell\b|\brun cell\b'
+      - '\binstall\b.*\bextension\b|\bextension\b.*\binstall\b|^install\b|\buninstall\b|\benable\b.*\bextension\b'
+      - '\bforce.?push\b|\bdiscard\b|\bhard reset\b|\bdelete\b|\bmove to (recycle bin|trash)\b'
+      - '\bsign in\b|\baccounts?\b|\bsettings sync\b|\bturn on settings sync\b'
+    supervisor_names:
+      - '^commit\b|\bcommit\b|^push\b|^pull\b|^sync\b|^publish\b|^stage\b|^unstage\b|^stash\b|^checkout\b'
+      - '^save\b|\bsave all\b|\bsave as\b|^rename\b|^new file\b|^new folder\b'
+      - '\bsettings\b|\bpreferences\b|\bkeyboard shortcuts\b|\bopen folder\b|\bopen workspace\b'
+    name_levels:
+      L1:                                     # only change what is viewed
+        - '^(Explorer|Search|Outline|Timeline|Open Editors)\b'
+        - '^(Toggle|Open) (Preview|Markdown Preview)\b|^Open Preview\b'
+        - '^(Zoom In|Zoom Out|Reset Zoom)\b'
+
+  # ---- remote access: actions here reach OTHER machines, so the rules are stricter
+  - id: bitvise
+    name: Bitvise SSH Client (profiles, SFTP)
+    process: BvSsh.exe
+    exe: C:\Program Files (x86)\Bitvise SSH Client\BvSsh.exe
+    tier: interact
+    allow_line_breaks: false
+    never_names:                         # keys and credentials are handled by the person only
+      - '\b(export|import|generate|change)\b.*\b(key|keys|passphrase)\b|\bkey manager\b|\bclient key|\bhost key manager\b'
+      - '\bpassphrase\b|\bstore encrypted password\b'
+    supervisor_names:
+      - '^(log ?in|connect|accept|accept (and|&) save|accept for this session|new terminal console|new sftp window|new remote desktop)\b'
+      - '^(upload|download|rename|new folder|make directory|chmod|properties)\b'
+      - '^(save profile|load profile|new profile)\b'
+
+  - id: bitvise_terminal
+    name: Bitvise SSH terminal
+    process: bvtermc.exe
+    tier: interact
+    allow_line_breaks: false
+
+  - id: bitvise_terminal_w
+    name: Bitvise SSH terminal (windowed)
+    process: totermw.exe
+    tier: interact
+    # Typing a command is L2, but nothing runs until Enter, which is send_keys (L3: you approve every command).
+    allow_line_breaks: false
+
+  - id: nomachine
+    name: NoMachine (viewer)
+    process: nxplayer.exe
+    tier: interact
+    # The remote desktop is one picture to this MCP: its buttons have no names, so every click on it is click_at
+    # (L3, you approve each one) and the privacy title rules can't see remote windows.
+    allow_line_breaks: false
+    never_names:
+      - '\b(terminate|shut ?down|power off|reboot|log ?off)\b'          # ends the remote session or machine
+    supervisor_names:
+      - '^(connect|disconnect|start|resume|new session|add|edit)\b|\bfile transfer\b|^(upload|download)\b'
+
+  - id: nomachine_bin
+    name: NoMachine (viewer)
+    process: nxplayer.bin
+    tier: interact
+    allow_line_breaks: false
+    never_names:
+      - '\b(terminate|shut ?down|power off|reboot|log ?off)\b'
+    supervisor_names:
+      - '^(connect|disconnect|start|resume|new session|add|edit)\b|\bfile transfer\b|^(upload|download)\b'
+
+  - id: splashtop
+    name: Splashtop Business (viewer)
+    process: strwinclt.exe
+    exe: C:\Program Files (x86)\Splashtop\Splashtop Remote\Client for STB\strwinclt.exe
+    tier: interact
+    # A click inside a session window lands on the REMOTE computer (e.g. an instrument PC), not here:
+    # the remote desktop is one picture to this MCP, so every click on it is click_at (L3, you approve each one).
+    # The Splashtop Streamer (SRManager.exe: who may connect INTO this PC) is not listed, so it stays blocked.
+    allow_line_breaks: false
+    never_names:
+      - '\b(reboot|restart|shut ?down|power off|log ?off|sign out|lock( screen| computer)?|blank screen|wake)\b'
+      - '\bctrl.?alt.?del\b'
+    supervisor_names:
+      - '^(connect|disconnect|reconnect|end session)\b'
+      - '\bfile transfer\b|^(upload|download|send file)\b|\bremote print|\brecord|\bchat\b|\bclipboard\b'
+
+  - id: wechat
+    name: WeChat (Weixin 4.x)
+    process: Weixin.exe
+    tier: interact
+    # Enter sends a message in WeChat, so type_text never types line breaks here (sending is L3: send_keys or Send).
+    allow_line_breaks: false
+    # The UI may be Chinese: the global rules are English, so the WeChat words are listed here.
+    never_names:
+      - '删除|清空|撤回|退出群|解散|拉黑|注销'                      # delete, clear, recall, leave/dissolve group, block, close account
+      - '支付|付款|转账|红包|收款|充值|提现|零钱|钱包|\b(pay|transfer|red packet|wallet)\b'   # money: always by hand
+    supervisor_names:
+      - '^发送|^转发|^分享|^发布|^上传|^下载|^保存|^另存为|^打印|^设置|^登录|^退出|^确定$|^确认$|^同意$|^接受$|^添加|^邀请'
+      - '^(forward|add|invite|accept|agree)\b'
+      - '^(语音通话|视频通话|voice call|video call)'               # calls reach other people at once
+
+  - id: wechat_old
+    name: WeChat (3.x)
+    process: WeChat.exe
+    tier: interact
+    allow_line_breaks: false
+    never_names:
+      - '删除|清空|撤回|退出群|解散|拉黑|注销'
+      - '支付|付款|转账|红包|收款|充值|提现|零钱|钱包|\b(pay|transfer|red packet|wallet)\b'
+    supervisor_names:
+      - '^发送|^转发|^分享|^发布|^上传|^下载|^保存|^另存为|^打印|^设置|^登录|^退出|^确定$|^确认$|^同意$|^接受$|^添加|^邀请'
+      - '^(forward|add|invite|accept|agree)\b'
+      - '^(语音通话|视频通话|voice call|video call)'
+
+  - id: explorer
+    name: File Explorer (folder windows only)
+    process: explorer.exe
+    window_classes: [CabinetWClass]     # folder windows; the desktop, taskbar and Start menu stay blocked
+    tier: interact
+    supervisor_names:
+      - '^(cut|paste|rename|new folder|new|copy path|share|compress|extract( all)?|send to)\b'
+
+  - id: onedrive
+    name: "Microsoft OneDrive (sync client: tray panel, settings)"
+    process: OneDrive.exe
+    exe: C:\Program Files\Microsoft OneDrive\OneDrive.exe
+    tier: interact
+    # Added by the agent on 2026-10-10 at the person's request ("add it your self").
+    # Global rules already make Delete/Remove L4 and Settings/Sign in/OK L3. These cover the OneDrive actions that
+    # disconnect the account, roll back files on every device, or remove the copies on this PC.
+    never_names:
+      - '\bunlink\b|\bstop sync(ing)?\b|\bsign out\b|\bremove account\b|\bstop backup\b'
+      - '\bempty recycle bin\b|\brestore your onedrive\b'
+    supervisor_names:
+      - '^(pause|resume) sync|\bfree up space\b|\balways keep on this device\b'
+      - '^(quit|close) onedrive\b|^add (an )?account\b|^manage (backup|storage)\b|^choose folders\b'
+      - '^(share|copy link|move|upload)\b'
+    name_levels:
+      L2:                                     # opens things for viewing only
+        - '^(View online|Open folder|Recycle bin|Help & Settings|Help and Settings)$'
+
+  - id: zotero
+    name: "Zotero (reference library: items, PDF reader, notes)"
+    process: zotero.exe
+    exe: C:\Program Files\Zotero\zotero.exe
+    tier: interact
+    # Added by the agent on 2026-10-18 at the person's request ("add it"), next to the zotero_* MCP tools (those are
+    # the main way to work on the library; this lets the agent see and point at things in the Zotero window).
+    # Global rules already make Delete/Remove/Overwrite L4 and Save/Settings/OK L3. These add Zotero's trash and the
+    # actions that change many items at once, the account or the sync.
+    never_names:
+      - '\btrash\b|\bempty trash\b|\bremove (item|items|attachment|annotation)s?\b|\bdelete (collection|saved search|annotation|note)'
+      - '\bmerge (items|\d+ items)\b|\bunlink account\b|\breset (data|sync|file sync|full-text)\b|\breplace .*(library|data)\b'
+      - '\brebuild (the )?(index|full-text index)\b|\bclear (the )?(full-text )?index\b'
+    supervisor_names:
+      - '^(sync|log ?in|sign in|import|export|create bibliography|generate report|duplicate item|rename file)\b'
+      - '^(retrieve metadata|find available pdfs?|find full text|add to collection|move to)\b|\bconvert (linked|to)\b'
+      - '^(new collection|new saved search|new item|new note|add (attachment|note|file|link)|store copy of file)\b'
+      - '^(save|apply|done)$'
+    name_levels:
+      L1:                                     # only change what is shown
+        - '^(My Library|Unfiled Items|Duplicate Items|Retracted Items|Recently Read|Feeds)$'
+        - '^(Info|Abstract|Attachments|Notes|Tags|Related|Libraries and Collections)$'
+        - '^(Zoom (in|out)|Zoom to page (width|height)|Previous page|Next page|Toggle (sidebar|context pane))$'
+
+  - id: velox
+    name: "Thermo Scientific Velox (offline data analysis on this PC)"
+    process: Velox.exe
+    exe: C:\Program Files\Thermo Scientific Velox\Velox.exe
+    tier: interact
+    # Added by the agent on 2026-10-17 at the person's request ("add velox to mcp app so you can read yourself"),
+    # to read EDS quantification (k-factors / atomic %) of the 1817 spectrum image.
+    # Global rules already make Delete/Remove/Overwrite L4 and Save/OK L3. Velox here is the offline install; any
+    # microscope-control or acquisition function is never allowed, and writing files needs the person's approval.
+    never_names:
+      - '\b(acquire|acquisition|start acquisition|stop acquisition|scan|search|preview|record)\b'
+      - '\b(column valves?|valves?|high tension|\bht\b|beam blank|unblank|stage|holder|gun|flash|emission)\b'
+      - '\bdelete\b|\bprune\b|\bremove from disk\b'
+    supervisor_names:
+      - '^(save|save as|export|batch|convert|send to)\b|\bexport\b'
+      - '^(save|load) .*settings\b'
+
+  - id: blender
+    name: Blender 2.82a (Compustage build)
+    process: Blender_Compustage.exe
+    exe: H:\blender\Blender_2_82_a_Compustage\Blender_Compustage.exe
+    tier: interact
+    # Added 2026-10-19 at the person's request ("add blender to allowed app for mcp").
+    # Blender draws its own UI with OpenGL, so the UI tree shows little; screenshots work and clicks go through
+    # click_at (L3). Its Python console / text editor and scripting can run arbitrary code: never done by the MCP.
+    # Saving/exporting/rendering to file is L3 (global rules + below); deleting objects or files is L4.
+    never_names:
+      - '\bpython console\b|\brun script\b|\bscripting\b|\btext editor\b|\breload scripts\b'
+      - '\binstall\b.*\badd-?on\b|\badd-?on\b.*\binstall\b|\benable add-?on\b'
+      - '\bdelete\b|\bpurge\b|\bclean ?up\b|\bremove unused\b'
+    supervisor_names:
+      - '^save\b|\bsave as\b|\bsave copy\b|^export\b|\bexport\b|^render\b|\brender (image|animation)\b'
+      - '\bpreferences\b|\bsave preferences\b|\bload factory settings\b|^quit\b'
+
+  - id: solidworks
+    name: SOLIDWORKS (CAD)
+    process: SLDWORKS.exe
+    exe: C:\Program Files\SOLIDWORKS Corp\SOLIDWORKS\SLDWORKS.exe
+    tier: interact
+    # Added 2026-10-19 at the person's request ("add solid works to allowed list for mcp"), to help turn the exported
+    # double-tilt holder model into sketches/drawings for the machine shop.
+    # Macros and add-ins can run arbitrary code: never done by the MCP. Saving/exporting/printing is L3 (global rules
+    # + below); deleting features, bodies or files is L4 (global Delete rules + below).
+    never_names:
+      - '\bmacro\b|\brun macro\b|\bnew macro\b|\bedit macro\b|\brecord\b.*\bmacro\b|\bvba\b'
+      - '\badd-?ins?\b|\binstall\b|\buninstall\b|\blicen[cs]e\b|\bactivate\b|\bdeactivate\b'
+      - '\bdelete\b|\bremove\b.*\bfile\b|\bpurge\b|\bdelete/keep bodies\b'
+    supervisor_names:
+      - '^save\b|\bsave as\b|\bsave all\b|\bpack and go\b|^export\b|\bexport\b|^print\b|\bpublish\b|\bsend to\b'
+      - '^(options|system options|document properties)\b|\bcustomize\b|\breset\b.*\bsettings\b'
+      - '^close\b|^exit\b|^rebuild all\b'

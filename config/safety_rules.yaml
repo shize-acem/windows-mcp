@@ -1,0 +1,81 @@
+# Global safety rules, for EVERY registered app. Edited by a PERSON only.
+#
+# Levels
+#   L0 Observer   read: list windows, UI tree, screenshot of an allowed window
+#   L1 Viewer     look around without changing anything: open/close menus, switch tabs, arrange windows
+#   L2 User       everyday edits you can undo: ordinary buttons, typing, selecting
+#   L3 Supervisor save, send, move/rename, settings, downloads, forms: a PERSON approves each one in the Tester
+#   L4 Never      refused in every mode; you do these yourself
+#
+# A control's level: L4 if it matches `never` (nothing overrides that) -> L3 if it matches `supervisor_fixed`
+# -> the level a person set in
+# config/control_levels.yaml -> L3 if it matches `supervisor` -> the level for its type (`by_type`) -> `unrated`.
+# Patterns are case-insensitive regexes on the control's visible name (buttons, menu items, list items).
+
+never:
+  - '\bdelete\b|\bpermanently\b'
+  - '\b(erase|wipe|shred|purge)\b'
+  - '\bremove\b'
+  - '\bempty\b.*\b(recycle bin|trash|deleted items|junk|folder)\b|\bempty (recycle bin|trash)\b'
+  - '\bdiscard\b|\bdon.?t save\b|\bdo not save\b'
+  - '\boverwrite\b|\breplace the files?\b|\breplace (the )?files? in the destination\b'
+  - '\bformat (drive|disk|volume|partition)\b'
+  - '\buninstall\b|\breset (all|this pc|settings|to default)|\bfactory reset\b'
+  - '\bclear (browsing|history|all|data|cache|cookies|everything)\b'
+  - '\b(buy|purchase|place order|checkout|pay now|subscribe)\b|^pay\b'
+  - '\b(change|reset) password\b|\btwo.?(factor|step)\b|\bbitlocker\b|\brecovery key\b'
+
+supervisor:
+  - '^save\b|\bsave as\b|\bsave all\b|^autosave\b'
+  - '^send\b|\bsend now\b|^post\b|^publish\b|^share\b|^upload\b|^submit\b'
+  - '\bdownload\b|\binstall\b|\bupdate now\b|\brestart\b'
+  - '^print\b|^export\b'
+  - '^rename\b|^move\b|^copy to\b|\bsend to\b'
+  - '\b(options|settings|preferences|account|sign in|sign out|log in|log out|permissions|allow|trust)\b'
+  - '^close\b|^exit\b|^quit\b'
+  - '^(ok|yes|apply|continue|confirm)$'          # dialog answers commit whatever the dialog is about
+
+# Always L3, even when a person set a lower level in the Tester (only editing this file changes them).
+supervisor_fixed:
+  - '^cancel (this |the )?(sessions?|bookings?|reservations?)\b'   # PPMS "Cancel Session" (2026-11-03, person's request)
+
+# Level by control type, for controls that match no name rule and have no person-set level.
+by_type:
+  TabItem: L1          # switching tabs only changes the view
+  ScrollBar: L1
+  Thumb: L1
+  Edit: L2             # typing into a field (password fields are always refused)
+  Document: L2         # typing into a document or email body at the cursor
+  Spinner: L2
+
+# The level used when nothing above applies (a control nobody has rated yet).
+unrated: L3
+
+# send_keys: key strings are checked with these regexes (pywinauto syntax: ^ Ctrl, % Alt, + Shift).
+keys_never:
+  - '\{(DEL|DELETE)\b'              # Delete and Shift+Delete
+  - '\^d|\^\+d'                     # Outlook: Ctrl+D deletes the message
+keys_supervisor:
+  - '\^s|\{F12\}'                   # save / save as
+  - '\^\{ENTER\}|%s'                # Outlook send
+  - '%\{F4\}|\^w|\^\{F4\}'          # close window / tab
+  - '\{F2\}'                        # rename (Explorer)
+  - '\^x|\^v'                       # cut / paste (moves files in Explorer)
+  - '\^p'                           # print
+
+# Loop guard for SENDING (personal_mcp/sendguard.py): e-mails, chat messages, web forms submitted in a browser, posts,
+# bookings. A send is always at least L3 (the person approves each one) and is never auto-approved. Past a limit sends
+# are refused: the person sends any more by hand. Counts are shared by all clients and survive a server restart.
+outbound:
+  names:                             # control names that send (Outlook / Gmail "Send", "Submit", PPMS "Book ...")
+    - '^send\b|\bsend now\b|^post\b|^publish\b|^submit\b|^book\b|^tweet\b'
+  keys:                              # send_keys shortcuts that send (Ctrl+Enter, Alt+S)
+    - '\^\{ENTER\}|\^~|%s'
+  browser_apps: [chrome, msedge, firefox]   # Enter sent to these submits the focused form: counted as a send
+  limits:
+    per_10_min: 3                    # sends in any 10 minutes
+    per_day: 20                      # sends in any 24 hours
+    min_gap_s: 30                    # seconds between two sends
+    same_send_min: 60                # the same send (same window and control) again within this many minutes
+  repeat:
+    same_action_per_10_min: 3        # any L3 action repeated exactly (e.g. click_at on one point) in 10 minutes

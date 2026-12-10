@@ -1,0 +1,34 @@
+# Zotero: the person's library, shared by the person (Zotero window) and the agent (MCP). See personal_mcp/zotero.py.
+# Reading uses Zotero's local API on this PC (Zotero must be running, and Settings > Advanced > "Allow other
+# applications on this computer to communicate with Zotero" must be on). Writing uses the zotero.org web API with a
+# key the person makes at https://www.zotero.org/settings/keys/new (personal library: library, notes and write
+# access). The key is NOT here: it is the line ZOTERO_API_KEY=<key> in
+# %LOCALAPPDATA%\PersonalPCMCP\secrets\personal_mcp_key.txt (owner-only, outside git; shared with the PPMS key).
+# Changes made through the web API reach the Zotero window at its next sync.
+# Nothing can ever be deleted or trashed through the MCP (L4): the person does that in Zotero.
+local_api: "http://127.0.0.1:23119/api/users/0"
+web_api: "https://api.zotero.org"
+data_dir: "~/Zotero"      # Zotero's data folder (storage/ holds the PDFs and full-text caches)
+timeout_s: 30
+
+# Everything the agent adds (items, notes, files) gets this tag, so the person can find and review it.
+added_tag: "mcp-added"
+# New items without a collection go here (created on first use). The person reviews them and files them away.
+inbox_collection: "MCP inbox"
+
+limits:
+  search_max: 100            # items per search reply
+  items_per_write: 50        # the web API's own limit per request
+  fulltext_max_chars: 40000  # per zotero_fulltext call (page with start=)
+  attach_max_mb: 200
+
+# Files the agent may attach (zotero_attach_file, L3) must be inside one of these folders and have one of these types.
+attach_roots:
+  - "~/Downloads"
+  - "~/Documents"
+  - "~/OneDrive"
+attach_types: [.pdf, .epub, .djvu, .docx, .doc, .pptx, .xlsx, .txt, .md, .html, .htm, .tex, .bib, .png, .jpg, .jpeg, .tif, .tiff]
+
+# Item fields zotero_update_item may never change (identity, sync and trash state).
+protected_fields: [key, version, itemType, parentItem, deleted, relations, dateAdded, dateModified, linkMode,
+                   contentType, filename, md5, mtime, path, charset, collections, tags]

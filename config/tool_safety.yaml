@@ -1,0 +1,93 @@
+# The safety level of every MCP tool. "target" = the level of the control it acts on (see
+# safety_rules.yaml), never lower than `floor`. The self-test fails if a tool is missing here.
+# Quote every basis (unquoted commas break YAML).
+tools:
+  list_apps:          {level: L0, basis: "read the registry"}
+  list_windows:       {level: L0, basis: "read window titles of allowed apps"}
+  screenshot:         {level: L0, basis: "picture of one allowed window"}
+  get_ui_tree:        {level: L0, basis: "read controls of an allowed window"}
+  find_elements:      {level: L0, basis: "search controls of an allowed window"}
+  read_text:          {level: L0, basis: "read text of an allowed window"}
+  operating_mode:     {level: L0, basis: "read the mode a person set"}
+  tool_safety:        {level: L0, basis: "read this file"}
+  control_level:      {level: L0, basis: "read the level of a control"}
+  scan_controls:      {level: L0, basis: "read all controls of an allowed window; adds command names (no content) to the catalogue the person rates"}
+  check_approval:     {level: target, floor: L3, basis: "runs an action a person approved"}
+  cancel_action:      {level: L0, basis: "drops a pending request"}
+  reveal:             {level: L1, basis: "opens or closes a menu or drop-down or selects a tab; changes the view only"}
+  hide_popups:        {level: L1, basis: "closes open menus and drop-downs"}
+  arrange_window:     {level: L1, basis: "moves or resizes a window"}
+  open_app:           {level: L2, basis: "starts a program a person marked open_app in registry.yaml; no arguments; opens no file"}
+  click_element:      {level: target, floor: L2, basis: "the clicked control's level"}
+  set_toggle:         {level: target, floor: L2, basis: "the checkbox's level"}
+  select_item:        {level: target, floor: L2, basis: "the list or combo's level and the item's name"}
+  set_text:           {level: target, floor: L2, basis: "the field's level; never replaces long existing text"}
+  type_text:          {level: L2, basis: "types plain characters at the cursor; no Enter and no shortcuts"}
+  send_keys:          {level: L3, basis: "shortcut keys can trigger any function of the window"}
+  click_at:           {level: L3, basis: "a click on a point; the control under it is checked too"}
+  # cluster (config/cluster.yaml): one SSH session the person unlocks; deleting and overwriting are never possible
+  cluster_status:     {level: L0, basis: "reads whether the session is open"}
+  cluster_run:        {level: L0, basis: "read-only commands from an allow list, inside the allowed remote folders"}
+  cluster_report:     {level: L0, basis: "saved read-only reports a person wrote in cluster.yaml; parameters checked against patterns"}
+  cluster_disconnect: {level: L1, basis: "closes the session"}
+  cluster_mkdir:      {level: L2, basis: "creates a folder inside the allowed remote folders"}
+  cluster_download:   {level: L2, basis: "new local file inside the allowed local folders; never overwrites"}
+  cluster_connect:    {level: L3, basis: "logs in to a remote machine; the person unlocks it"}
+  cluster_upload:     {level: L3, basis: "new remote file inside the allowed folders; never overwrites"}
+  cluster_submit:     {level: L3, basis: "starts a job that uses the allocation"}
+  cluster_cancel:     {level: L3, basis: "stops one of the person's own jobs"}
+  cluster_remove:     {level: L3, basis: "removes logs/settings/scripts only; data, results and folders are never removable"}
+  cluster_relay_status: {level: L0, basis: "reads whether commands run on a relay job and its state"}
+  cluster_relay_start:  {level: L3, basis: "starts a small CPU job (settings from cluster.yaml) that later commands run on"}
+  cluster_relay_stop:   {level: L3, basis: "cancels the relay job"}
+  # files (FileFinder index, opened read-only): names, dates and short snippets; no tool reads, opens or changes a file
+  file_search:        {level: L0, basis: "reads names and short snippets from the read-only file index; secret-looking files never listed"}
+  file_index_status:  {level: L0, basis: "reads the size and state of the file index"}
+  file_show_in_folder: {level: L2, basis: "opens an Explorer window with an indexed file selected; opens no file"}
+  # digital twins (twin/): models of workflows built from Workflow Recorder sessions in the recorder's folders
+  twin_list:          {level: L0, basis: "lists recording sessions and twins in the recorder's folders"}
+  twin_build:         {level: L2, basis: "writes a new twin folder next to the recordings; never overwrites; L3 with typed text"}
+  twin_show:          {level: L0, basis: "reads a twin this MCP built"}
+  twin_check:         {level: L0, basis: "compares a recording with a twin"}
+  twin_simulate:      {level: L0, basis: "simulates a twin's timing"}
+  # PPMS (config/ppms.yaml): read-only "Get" actions from an allow list; the API can't book, cancel or edit.
+  # Booking and cancelling are done on the PPMS website with click_element: "Book the selected sessions",
+  # "Complete Booking" and "Cancel Session" are L3 (Cancel Session fixed, safety_rules.yaml supervisor_fixed), not L4.
+  ppms_status:        {level: L0, basis: "reads whether the PPMS key is in place and the instrument list"}
+  ppms_sessions:      {level: L0, basis: "reads PPMS sessions; saves a CSV in the owner-only report folder"}
+  ppms_stats:         {level: L0, basis: "reads PPMS sessions and computes statistics; saves CSVs in the owner-only report folder"}
+  ppms_billing_review: {level: L0, basis: "reads PPMS sessions, prices, invoices and incidents and checks them for billing gaps; saves a report and CSVs in the owner-only report folder"}
+  ppms_training_requests: {level: L0, basis: "reads open PPMS training requests"}
+  ppms_free_slots:    {level: L0, basis: "reads PPMS bookings and computes open instrument time"}
+  ppms_late_starts:   {level: L0, basis: "reads today's PPMS bookings (dry run); appends to a log in the report folder; cancels nothing"}
+  outlook_busy:       {level: L0, basis: "reads the person's Outlook calendar (times, free/busy, subject); changes nothing"}
+  training_slots:     {level: L0, basis: "reads PPMS bookings and the Outlook calendar and proposes slots; books nothing"}
+  # Zotero (config/zotero.yaml): reads via the local API; writes via the web API key; nothing can be deleted or trashed
+  zotero_status:      {level: L0, basis: "reads whether Zotero and the key are in place"}
+  zotero_search:      {level: L0, basis: "searches the library"}
+  zotero_item:        {level: L0, basis: "reads one item with its notes and attachments"}
+  zotero_collections: {level: L0, basis: "reads the collection tree"}
+  zotero_fulltext:    {level: L0, basis: "reads the text Zotero indexed from an attachment"}
+  zotero_cite:        {level: L0, basis: "formats references"}
+  zotero_open:        {level: L1, basis: "shows an item or its PDF in the Zotero window"}
+  zotero_add:         {level: L2, basis: "adds a new item by DOI/arXiv/ISBN; tagged for review"}
+  zotero_add_item:    {level: L2, basis: "adds a new item from given fields; tagged for review"}
+  zotero_add_note:    {level: L2, basis: "adds a child note"}
+  zotero_add_tags:    {level: L2, basis: "adds tags; never removes"}
+  zotero_create_collection: {level: L2, basis: "adds an empty collection"}
+  zotero_file_items:  {level: L3, basis: "changes where existing items are filed (add to or move between collections)"}
+  zotero_update_item: {level: L3, basis: "changes fields of an existing item; protected fields refused"}
+  zotero_attach_file: {level: L3, basis: "uploads a local file from the allowed folders to Zotero storage"}
+  # skills stored in the repo (skills/<name>/SKILL.md)
+  list_skills:        {level: L0, basis: "reads the skill list in this repo"}
+  get_skill:          {level: L0, basis: "reads one skill file in this repo"}
+  # Workflow Recorder (recorder/workflow_recorder.py): training videos of an area, with a timeline of clicks and MCP actions
+  recorder_status:    {level: L0, basis: "reads the recorder state"}
+  recorder_view:      {level: L0, basis: "frames of the chosen area or of a recording the person or an approved call started"}
+  recorder_events:    {level: L0, basis: "reads the recording timeline (typed text is never in it)"}
+  recorder_open:      {level: L2, basis: "starts the recorder window; records nothing yet"}
+  recorder_area:      {level: target, floor: L2, basis: "an allowed window or its part/control L2; a whole screen or free rectangle L3"}
+  recorder_start:     {level: target, floor: L2, basis: "like recorder_area; the whole main screen when no area was chosen is L3"}
+  recorder_mark:      {level: L1, basis: "adds a step mark"}
+  recorder_pause:     {level: L1, basis: "pauses or resumes the recording"}
+  recorder_stop:      {level: L2, basis: "saves the recording to a new folder; never overwrites"}
